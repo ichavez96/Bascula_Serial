@@ -3,16 +3,16 @@ import time
 import random
 
 # ===== CONFIGURACIÓN SERIAL =====
-PUERTO = 'COM2'       # Lado balanza
+PUERTO = 'COM2'       # Puerto virtual
 BAUD_RATE = 9600
 PARITY = serial.PARITY_NONE
 DATA_BITS = 8
 STOP_BITS = serial.STOPBITS_ONE
-READ_TIMEOUT = 0.5
 
-# ===== COMPORTAMIENTO TI-500E =====
-VARIACION = 0.15
-TIEMPO_ESTABLE = 3
+# ===== CONFIGURACIÓN SIMULACIÓN =====
+VARIACION = 0.10        # Variación del peso
+INTERVALO = 0.3         # Envío cada 300 ms
+PROB_INESTABLE = 0.2    # 20% del tiempo peso inestable
 
 def generar_peso():
     return round(random.uniform(5, 50), 2)
@@ -24,29 +24,29 @@ def main():
             baudrate=BAUD_RATE,
             parity=PARITY,
             bytesize=DATA_BITS,
-            stopbits=STOP_BITS,
-            timeout=READ_TIMEOUT
+            stopbits=STOP_BITS
         )
 
-        print("🟢 TI-500E SIMULADA (PRINT MANUAL)")
+        print("🟢 ZM405-SD3 SIMULADA (ENVÍO CONTINUO)")
         print(f"Puerto: {PUERTO}")
 
         peso = generar_peso()
 
         while True:
-            # Espera comando desde PC
-            comando = ser.readline().decode("ascii", errors="ignore").strip()
+            # Simular variación ligera
+            peso += random.uniform(-VARIACION, VARIACION)
+            peso = round(max(0, peso), 2)
 
-            if comando.upper() == "P":
-                # Simula peso estable
-                respuesta = f"ST,GS,   {peso:6.2f} kg\r\n"
-                ser.write(respuesta.encode("ascii"))
-                print(f"📤 PRINT enviado: {respuesta.strip()}")
+            # Simular estado estable / inestable
+            estado = "US" if random.random() < PROB_INESTABLE else "ST"
 
-                # Cambia peso después de imprimir
-                time.sleep(TIEMPO_ESTABLE)
-                peso = max(0, peso + random.uniform(-VARIACION, VARIACION))
-                peso = round(peso, 2)
+            # Formato típico de báscula
+            respuesta = f"{estado},GS,   {peso:6.2f} kg\r\n"
+
+            ser.write(respuesta.encode("ascii"))
+            print(f"📤 Enviado: {respuesta.strip()}")
+
+            time.sleep(INTERVALO)
 
     except serial.SerialException as e:
         print(f"❌ Error serial: {e}")
